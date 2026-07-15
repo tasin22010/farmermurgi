@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>২০২৬ ব্যাচ | ফার্মের মুরগি আন্দোলন</title>
+
+<!-- ============ CDN LIBRARIES ============ -->
+<!-- Tailwind CSS for utility styling -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Animate.css for entrance / micro animations -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
+<!-- Google Fonts: Baloo Da 2 (playful display face for headings/buttons) + Hind Siliguri (clean Bengali body face) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Baloo+Da+2:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  /* ============ DESIGN TOKENS ============ */
+  :root{
+    --sky-50:#f0f9ff;
+    --sky-100:#e0f2fe;
+    --sky-200:#bae6fd;
+    --sky-300:#7dd3fc;
+    --sky-400:#38bdf8;
+    --sky-500:#0ea5e9;
+    --sky-600:#0284c7;
+    --sky-700:#0369a1;
+    --ink:#0c3b52;
+    --comb:#fb6f7d;      /* rooster comb red, used sparingly as alert/accent */
+    --beak:#f6a929;      /* beak / warm accent for CTAs */
+    --feather:#ffffff;
+  }
+
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'Hind Siliguri', sans-serif;
+    background: linear-gradient(180deg, var(--sky-100) 0%, var(--sky-50) 40%, #ffffff 100%);
+    color:var(--ink);
+    overflow-x:hidden;
+    position:relative;
+  }
+  .font-display{ font-family:'Baloo Da 2', 'Hind Siliguri', sans-serif; }
+  .font-shout{ font-family:'Archivo Black', 'Baloo Da 2', sans-serif; }
+
+  /* small connectivity badge shown while talking to the Google Sheet backend */
+  .sync-dot{ width:8px; height:8px; border-radius:9999px; display:inline-block; }
+  @keyframes pulse-dot{ 0%,100%{opacity:1;} 50%{opacity:.3;} }
+  .sync-dot.live{ background:#22c55e; animation:pulse-dot 1.4s ease-in-out infinite; }
+  .sync-dot.local{ background:#f59e0b; }
+
+  /* ============ FEATHER BACKGROUND (ambient, non-intrusive) ============ */
+  #feather-layer{
+    position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden;
+  }
+  .feather{
+    position:absolute; top:-40px; opacity:.55; will-change:transform;
+    filter:drop-shadow(0 1px 2px rgba(2,132,199,.15));
+    animation-name:drift; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  @keyframes drift{
+    0%{ transform:translate(0,0) rotate(0deg); }
+    25%{ transform:translate(30px,25vh) rotate(35deg); }
+    50%{ transform:translate(-20px,50vh) rotate(-15deg); }
+    75%{ transform:translate(25px,75vh) rotate(25deg); }
+    100%{ transform:translate(0,110vh) rotate(0deg); }
+  }
+
+  /* ============ ENTRY CHICKEN ANIMATION ============ */
+  #chicken-runner{
+    position:fixed; top:58%; left:0; z-index:50; pointer-events:none;
+    width:110px; height:110px;
+    transform:translate(120vw,-50%);
+    animation: chicken-cross 3.4s cubic-bezier(.45,.05,.55,.95) 0.4s 1 forwards;
+  }
+  @keyframes chicken-cross{
+    0%   { transform:translate(120vw,-50%) scaleX(-1) translateY(0); }
+    10%  { transform:translate(95vw,-50%) scaleX(-1) translateY(-14px); }
+    20%  { transform:translate(75vw,-50%) scaleX(-1) translateY(0); }
+    30%  { transform:translate(55vw,-50%) scaleX(-1) translateY(-14px); }
+    40%  { transform:translate(35vw,-50%) scaleX(-1) translateY(0); }
+    50%  { transform:translate(15vw,-50%) scaleX(-1) translateY(-14px); }
+    60%  { transform:translate(-5vw,-50%) scaleX(-1) translateY(0); }
+    100% { transform:translate(-30vw,-50%) scaleX(-1) translateY(0); }
+  }
+  .chicken-leg{ animation:leg-run .22s linear infinite alternate; transform-origin:top center; }
+  .chicken-leg.b{ animation-delay:.11s; }
+  @keyframes leg-run{ 0%{transform:rotate(-18deg);} 100%{transform:rotate(18deg);} }
+
+  /* ============ SHARED COMPONENTS ============ */
+  .card{
+    background:rgba(255,255,255,.85);
+    backdrop-filter:blur(6px);
+    border:1px solid var(--sky-200);
+    box-shadow:0 10px 30px -12px rgba(2,132,199,.25);
+  }
+  .role-btn.active{
+    background:var(--sky-600) !important;
+    color:#fff !important;
+    box-shadow:0 8px 20px -6px rgba(2,132,199,.6);
+    transform:translateY(-2px);
+  }
+  .role-btn.active .role-sub{ color:#e0f2fe !important; }
+
+  .vote-bar-track{ background:var(--sky-100); border-radius:9999px; overflow:hidden; height:14px; }
+  .vote-bar-fill{ height:100%; border-radius:9999px; width:0%; transition:width 1s cubic-bezier(.2,.7,.3,1); }
+
+  ::selection{ background:var(--sky-300); color:var(--ink); }
+  textarea:focus, input:focus{ outline:none; }
+</style>
+</head>
+
+<body>
+
+  <!-- ============================================================
+       AMBIENT FEATHER BACKGROUND (populated by JS below)
+  ============================================================= -->
+  <div id="feather-layer"></div>
+
+  <!-- ============================================================
+       ENTRY ANIMATION: a chicken sprints across the screen once
+  ============================================================= -->
+  <div id="chicken-runner" aria-hidden="true">
+    <svg viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+      <!-- legs -->
+      <g stroke="#f6a929" stroke-width="5" stroke-linecap="round">
+        <line class="chicken-leg a" x1="60" y1="105" x2="52" y2="130"/>
+        <line class="chicken-leg b" x1="80" y1="105" x2="88" y2="130"/>
+      </g>
+      <!-- tail feathers -->
+      <path d="M105 55 Q130 40 120 70 Q135 60 118 85 Q128 85 108 95 Z" fill="#ffffff" stroke="#bae6fd" stroke-width="2"/>
+      <!-- body -->
+      <ellipse cx="70" cy="80" rx="42" ry="34" fill="#ffffff" stroke="#bae6fd" stroke-width="2"/>
+      <!-- wing -->
+      <path d="M55 70 Q75 65 85 90 Q65 95 50 88 Z" fill="#e0f2fe"/>
+      <!-- head -->
+      <circle cx="32" cy="52" r="19" fill="#ffffff" stroke="#bae6fd" stroke-width="2"/>
+      <!-- comb -->
+      <path d="M26 34 Q28 24 33 33 Q36 22 39 33 Q43 25 42 36 Q35 30 26 34Z" fill="#fb6f7d"/>
+      <!-- beak -->
+      <path d="M14 53 L2 50 L14 46 Z" fill="#f6a929"/>
+      <!-- wattle -->
+      <path d="M20 60 Q17 68 24 68 Q22 62 20 60Z" fill="#fb6f7d"/>
+      <!-- eye -->
+      <circle cx="27" cy="49" r="2.6" fill="#0c3b52"/>
+    </svg>
+  </div>
+
+  <!-- ============================================================
+       TOP HEADER: huge bold English slogan + Bengali welcome heading
+       (banner image intentionally removed per latest requirement)
+  ============================================================= -->
+  <header class="relative z-10 w-full text-center pt-10 sm:pt-14 px-4 animate__animated animate__fadeInDown">
+    <p class="font-shout uppercase text-3xl sm:text-5xl md:text-6xl leading-[1.05] tracking-tight text-sky-700">
+      PROTEST FOR CHANGE<br class="hidden sm:block" /> EDUCATION SYSTEM
+    </p>
+
+    <h1 class="font-display text-2xl sm:text-4xl font-extrabold leading-tight text-sky-700 bg-sky-100/70 inline-block px-5 py-3 rounded-2xl border-2 border-sky-300 shadow-sm mt-6">
+      ২০২৬ ব্যাচের ফার্মের মুরগিরা <span class="text-sky-500">স্বাগতম</span>
+    </h1>
+
+    <!-- live sync status: green pulsing dot = connected to Google Sheet, amber = local test mode -->
+    <p id="sync-status" class="mt-4 text-xs sm:text-sm text-sky-500 flex items-center justify-center gap-2"></p>
+  </header>
+
+  <main class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6">
+
+    <section class="text-center mt-2">
+      <p class="text-base sm:text-lg text-sky-800/80 max-w-xl mx-auto">
+        আমাদের কণ্ঠস্বর, আমাদের দাবি — একসাথে থাকি, সোচ্চার থাকি।
+      </p>
+    </section>
+
+    <!-- ============================================================
+         ROLE SELECTION (Student / Guardian)
+    ============================================================= -->
+    <section class="mt-8 sm:mt-10">
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <button id="btn-student" data-role="student"
+          class="role-btn card px-6 py-4 rounded-2xl font-display font-semibold text-sky-700 hover:-translate-y-1 transition transform duration-200 flex-1 sm:flex-none sm:w-64">
+          🐣 আপনি কি ফার্মের মুরগি?
+          <span class="role-sub block text-xs font-normal text-sky-500 mt-1">(Student)</span>
+        </button>
+        <button id="btn-guardian" data-role="guardian"
+          class="role-btn card px-6 py-4 rounded-2xl font-display font-semibold text-sky-700 hover:-translate-y-1 transition transform duration-200 flex-1 sm:flex-none sm:w-64">
+          👀 দর্শক / অভিভাবক
+          <span class="role-sub block text-xs font-normal text-sky-500 mt-1">(Guardian)</span>
+        </button>
+      </div>
+      <p id="role-confirm" class="text-center text-sm text-sky-600 mt-3 hidden"></p>
+    </section>
+
+    <!-- ============================================================
+         POLL + LIVE ANALYSIS DASHBOARD
+    ============================================================= -->
+    <section class="mt-10 sm:mt-14">
+      <div class="card rounded-3xl p-6 sm:p-8">
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-center text-sky-700">
+          আপনি কি শিক্ষামন্ত্রী এহসানুল হক মিলনের পদত্যাগ চান?
+        </h2>
+
+        <!-- Voting buttons -->
+        <div id="vote-buttons" class="flex justify-center gap-4 mt-6">
+          <button data-vote="yes" class="vote-btn bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold px-8 py-3 rounded-full text-lg transition shadow-md">
+            হ্যাঁ
+          </button>
+          <button data-vote="no" class="vote-btn bg-white border-2 border-sky-300 hover:bg-sky-50 text-sky-700 font-display font-semibold px-8 py-3 rounded-full text-lg transition shadow-md">
+            না
+          </button>
+        </div>
+        <p class="text-center text-xs text-sky-500 mt-3">ভোট একবারই দেওয়া যাবে • সম্পূর্ণ অ্যানোনিমাস</p>
+
+        <!-- Analysis dashboard (hidden until vote cast) -->
+        <div id="analysis" class="hidden mt-6 animate__animated animate__fadeIn space-y-6">
+
+          <div class="text-center">
+            <span class="inline-block bg-sky-50 text-sky-700 text-sm px-4 py-1.5 rounded-full border border-sky-200">
+              ✅ আপনার ভোট গৃহীত হয়েছে — লাইভ বিশ্লেষণ নিচে দেখুন
+            </span>
+          </div>
+
+          <!-- Student breakdown -->
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <h3 class="font-display font-semibold text-sky-700">🐣 শিক্ষার্থী বিভাগ</h3>
+              <span id="student-total" class="text-xs text-sky-500"></span>
+            </div>
+            <div class="flex justify-between items-baseline text-sm mb-1">
+              <span>হ্যাঁ</span>
+              <span><span id="student-yes-pct">0%</span> <span id="student-yes-count" class="text-xs text-sky-500">(০ জন)</span></span>
+            </div>
+            <div class="vote-bar-track"><div id="student-yes-bar" class="vote-bar-fill" style="background:var(--sky-500)"></div></div>
+            <div class="flex justify-between items-baseline text-sm mb-1 mt-2">
+              <span>না</span>
+              <span><span id="student-no-pct">0%</span> <span id="student-no-count" class="text-xs text-sky-500">(০ জন)</span></span>
+            </div>
+            <div class="vote-bar-track"><div id="student-no-bar" class="vote-bar-fill" style="background:var(--comb)"></div></div>
+          </div>
+
+          <!-- Guardian breakdown -->
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <h3 class="font-display font-semibold text-sky-700">👀 অভিভাবক বিভাগ</h3>
+              <span id="guardian-total" class="text-xs text-sky-500"></span>
+            </div>
+            <div class="flex justify-between items-baseline text-sm mb-1">
+              <span>হ্যাঁ</span>
+              <span><span id="guardian-yes-pct">0%</span> <span id="guardian-yes-count" class="text-xs text-sky-500">(০ জন)</span></span>
+            </div>
+            <div class="vote-bar-track"><div id="guardian-yes-bar" class="vote-bar-fill" style="background:var(--sky-500)"></div></div>
+            <div class="flex justify-between items-baseline text-sm mb-1 mt-2">
+              <span>না</span>
+              <span><span id="guardian-no-pct">0%</span> <span id="guardian-no-count" class="text-xs text-sky-500">(০ জন)</span></span>
+            </div>
+            <div class="vote-bar-track"><div id="guardian-no-bar" class="vote-bar-fill" style="background:var(--comb)"></div></div>
+          </div>
+
+          <!-- Combined -->
+          <div class="pt-4 border-t border-sky-200">
+            <div class="flex justify-between items-center mb-1">
+              <h3 class="font-display font-semibold text-sky-700">📊 সর্বমোট ফলাফল</h3>
+              <span id="combined-total" class="text-xs text-sky-500"></span>
+            </div>
+            <div class="flex h-6 rounded-full overflow-hidden border border-sky-200">
+              <div id="combined-yes-bar" class="h-full flex items-center justify-center text-[11px] text-white font-semibold transition-all duration-1000" style="background:var(--sky-600); width:0%"></div>
+              <div id="combined-no-bar" class="h-full flex items-center justify-center text-[11px] text-white font-semibold transition-all duration-1000" style="background:var(--comb); width:0%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-sky-500 mt-1">
+              <span>হ্যাঁ (পদত্যাগ চাই)</span><span>না (পদত্যাগ চাই না)</span>
+            </div>
+            <div class="flex justify-between text-sm font-semibold text-sky-700 mt-2">
+              <span id="combined-yes-count">০ জন</span>
+              <span id="combined-no-count">০ জন</span>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-center text-sky-400 pt-2">
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         DAILY UPDATES BOX — EDIT THE TEXT INSIDE THIS DIV
+    ============================================================= -->
+    <section class="mt-10 sm:mt-14">
+      <div class="card rounded-3xl p-6 sm:p-8">
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-sky-700 flex items-center gap-2">
+          📰 আপডেট
+        </h2>
+        <!-- EDIT-ME: replace the lines below with today's real update -->
+        <ul class="mt-4 space-y-2 text-sm sm:text-base text-sky-900/80 list-disc list-inside">
+          <li>comming soon</li>
+          <li>comming soon</li>
+          <li>comming soon</li>
+          <li>comming soon</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SOCIAL MEDIA LINK
+    ============================================================= -->
+    <section class="mt-10 sm:mt-14">
+      <a href="https://www.facebook.com/profile.php?id=61592071344332" target="_blank" rel="noopener noreferrer"
+         class="card group flex items-center justify-center gap-4 rounded-3xl p-6 hover:bg-sky-50 transition">
+        <svg class="w-10 h-10 flex-shrink-0 text-sky-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5 3.66 9.15 8.44 9.94v-7.03H7.9v-2.91h2.54V9.86c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.23.2 2.23.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.87h2.78l-.44 2.91h-2.34V22c4.78-.79 8.44-4.94 8.44-9.94Z"/>
+        </svg>
+        <span class="font-display font-semibold text-sky-700 text-base sm:text-lg text-center">
+          আমাদের ফার্মের মুরগি পেজ ফলো করুন
+        </span>
+      </a>
+    </section>
+
+    <!-- ============================================================
+         ANONYMOUS COMMENT SYSTEM
+    ============================================================= -->
+    <section class="mt-10 sm:mt-14 mb-16">
+      <div class="card rounded-3xl p-6 sm:p-8">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-sky-700">💬 মতামত জানান</h2>
+          <span id="comment-count" class="text-xs sm:text-sm font-semibold text-sky-600 bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
+            মোট মন্তব্য: ০টি
+          </span>
+        </div>
+        <p class="text-sm text-sky-600 mt-1">আপনার মন্তব্যটি নিচে লিখুন</p>
+        <p class="text-xs text-sky-400 mt-1">কোনো নাম, ইমেইল বা ব্যক্তিগত তথ্য প্রয়োজন নেই — সম্পূর্ণ গোপনীয়।</p>
+
+        <textarea id="comment-input" rows="3" maxlength="500"
+          class="w-full mt-4 rounded-xl border-2 border-sky-200 focus:border-sky-400 p-3 text-sm sm:text-base resize-none transition"
+          placeholder="এখানে লিখুন..."></textarea>
+
+        <div class="flex justify-end mt-2">
+          <button id="comment-submit"
+            class="bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold px-6 py-2.5 rounded-full transition shadow">
+            মন্তব্য সাবমিট করুন
+          </button>
+        </div>
+
+        <!-- Public feed: everyone's comments show up here, newest first -->
+        <h3 class="font-display text-sm font-semibold text-sky-500 mt-8 mb-3 uppercase tracking-wide">সবার মন্তব্য</h3>
+        <div id="comment-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="relative z-10 text-center text-xs text-sky-500 pb-8 px-4">
+    এই ওয়েবসাইটটি একটি ছাত্র উদ্যোগ — কণ্ঠস্বর একসাথে, দাবি একসাথে। ✊
+  </footer>
+
+<script>
+/* ================================================================
+   1) AMBIENT FEATHER BACKGROUND
+   Generates a handful of drifting feather shapes behind the content.
+================================================================= */
+(function spawnFeathers(){
+  const layer = document.getElementById('feather-layer');
+  const COUNT = 14;
+  for(let i=0;i<COUNT;i++){
+    const f = document.createElement('div');
+    f.className = 'feather';
+    const size = 14 + Math.random()*16;
+    f.style.left = Math.random()*100 + 'vw';
+    f.style.width = size + 'px';
+    f.style.height = size*1.6 + 'px';
+    f.style.animationDuration = (14 + Math.random()*10) + 's';
+    f.style.animationDelay = (Math.random()*-20) + 's';
+    // simple feather shape via SVG for a soft, organic look
+    f.innerHTML = '<svg viewBox="0 0 24 40" xmlns="http://www.w3.org/2000/svg" fill="white" opacity="0.8"><path d="M12 0C6 8 2 18 8 30C4 32 3 36 4 40C10 34 14 28 14 20C18 16 20 8 12 0Z" stroke="#bae6fd" stroke-width="0.6"/></svg>';
+    layer.appendChild(f);
+  }
+})();
+
+/* Remove the chicken runner element from the DOM once its one-shot
+   animation finishes, so it doesn't linger in the layout. */
+const chicken = document.getElementById('chicken-runner');
+chicken.addEventListener('animationend', () => chicken.remove());
+
+/* ================================================================
+   2) BACKEND DATA LAYER (Google Sheets via Google Apps Script)
+   ----------------------------------------------------------------
+   Paste your deployed Apps Script Web App URL below. Until you do,
+   GOOGLE_SCRIPT_URL stays as the placeholder text and the site
+   automatically runs in LOCAL TEST MODE: votes/comments are stored
+   in this browser's localStorage with realistic starter numbers, so
+   you can fully test the UI before wiring up the real database.
+
+   Once you deploy the Apps Script (code provided separately) and
+   paste the real URL here, every vote/comment is written to your
+   Google Sheet and read back by ALL visitors on ALL devices —
+   true shared, permanent, real-time data.
+================================================================= */
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9MOXRlCZJkxgsbogG5QZxMZ9ax905i05gV4jVw-XphvVqwcdSAiWRqidWsv2PA8JYQA/exec";
+const USE_BACKEND = GOOGLE_SCRIPT_URL.startsWith('http');
+
+const syncStatusEl = document.getElementById('sync-status');
+syncStatusEl.innerHTML = USE_BACKEND
+  ? '<span class="sync-dot live"></span> লাইভ ডাটাবেজের সাথে সংযুক্ত'
+  : '<span class="sync-dot local"></span> লোকাল টেস্ট মোড (এখনো Google Sheet যুক্ত করা হয়নি)';
+
+// Realistic starter mock data used only while USE_BACKEND is false.
+// Split so that student.yes+guardian.yes = 2450 and student.no+guardian.no = 85,
+// matching the requested "Total Yes: 2450, Total No: 85" baseline.
+const MOCK_VOTES = { student: { yes: 2100, no: 60 }, guardian: { yes: 350, no: 25 } };
+// Mock baseline comment count; only a handful of representative comments are
+// actually stored/shown below, the rest represent "already-submitted" volume.
+const MOCK_COMMENT_BASELINE = 42;
+const MOCK_SEED_COMMENTS = [
+  { text: 'পরীক্ষার হলে পানি জমে হাঁটুসমান, আর মন্ত্রী বলে পরীক্ষা চলবে! এইটা কেমন বিচার?', tag: 'শিক্ষার্থী' },
+  { text: 'আমার মেয়ে ভিজে ভিজে পরীক্ষা দিতে গেছে, বাবা হিসেবে এটা মেনে নেওয়া যায় না। আন্দোলনের পাশে আছি।', tag: 'অভিভাবক' },
+  { text: 'ফার্মের মুরগি বলে ডাকসাইটে জবাব দিসি রাস্তায় নাইমা 😤 সম্মান নিয়ে বাঁচতে চাই।', tag: 'শিক্ষার্থী' },
+  { text: 'প্রশ্নপত্রে ভুল, তার উপর বন্যা পরিস্থিতি — প্রশাসনের উচিত ছিল আরেকটু মানবিক হওয়া।', tag: 'অভিভাবক' }
+];
+
+/** GET current totals + comments. Tries the real backend first (if configured),
+ *  falls back to localStorage mock data on any failure so the site never breaks. */
+async function fetchGlobalData(){
+  if(USE_BACKEND){
+    try{
+      const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=getData`);
+      if(!res.ok) throw new Error('bad response');
+      const json = await res.json();
+      return {
+        votes: json.votes,
+        comments: json.comments || [],
+        totalComments: json.totalComments ?? (json.comments || []).length
+      };
+    }catch(err){
+      console.warn('Backend fetch failed, using local fallback:', err);
+      syncStatusEl.innerHTML = '<span class="sync-dot local"></span> ব্যাকএন্ড সংযোগ ব্যর্থ — লোকাল মোডে চলছে';
+    }
+  }
+  // ---- local fallback (no backend configured, or fetch failed) ----
+  const votes = JSON.parse(localStorage.getItem('pollData')) || MOCK_VOTES;
+  const userComments = JSON.parse(localStorage.getItem('userComments')) || [];
+  const comments = [...userComments].reverse().concat(MOCK_SEED_COMMENTS.map(c => c.text));
+  const totalComments = MOCK_COMMENT_BASELINE + userComments.length;
+  return { votes, comments, totalComments };
+}
+
+/** POST a vote. Sends {action:'vote', role, choice} as text/plain to dodge
+ *  CORS preflight (Apps Script doesn't handle OPTIONS well). Returns fresh totals. */
+async function postVote(role, choice){
+  if(USE_BACKEND){
+    try{
+      const res = await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'vote', role, choice })
+      });
+      const json = await res.json();
+      return { votes: json.votes, comments: json.comments || [], totalComments: json.totalComments ?? 0 };
+    }catch(err){
+      console.warn('Vote POST failed, falling back to local storage:', err);
+    }
+  }
+  // ---- local fallback ----
+  const votes = JSON.parse(localStorage.getItem('pollData')) || MOCK_VOTES;
+  votes[role][choice] += 1;
+  localStorage.setItem('pollData', JSON.stringify(votes));
+  return fetchGlobalData();
+}
+
+/** POST a comment. Same text/plain trick as postVote. Returns fresh totals. */
+async function postComment(text){
+  if(USE_BACKEND){
+    try{
+      const res = await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'comment', text })
+      });
+      const json = await res.json();
+      return { votes: json.votes, comments: json.comments || [], totalComments: json.totalComments ?? 0 };
+    }catch(err){
+      console.warn('Comment POST failed, falling back to local storage:', err);
+    }
+  }
+  // ---- local fallback ----
+  const userComments = JSON.parse(localStorage.getItem('userComments')) || [];
+  userComments.push(text);
+  localStorage.setItem('userComments', JSON.stringify(userComments));
+  return fetchGlobalData();
+}
+
+/* ================================================================
+   3) ROLE SELECTION (Student / Guardian)
+   Remembers the user's choice for this session and highlights it.
+================================================================= */
+let selectedRole = localStorage.getItem('userRole') || null;
+const roleButtons = document.querySelectorAll('.role-btn');
+const roleConfirm = document.getElementById('role-confirm');
+
+function applyRoleUI(){
+  roleButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.role === selectedRole);
+  });
+  if(selectedRole){
+    roleConfirm.textContent = selectedRole === 'student'
+      ? '✅ আপনি "ফার্মের মুরগি" (শিক্ষার্থী) হিসেবে চিহ্নিত হয়েছেন'
+      : '✅ আপনি "দর্শক / অভিভাবক" হিসেবে চিহ্নিত হয়েছেন';
+    roleConfirm.classList.remove('hidden');
+  }
+}
+roleButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedRole = btn.dataset.role;
+    localStorage.setItem('userRole', selectedRole);
+    applyRoleUI();
+  });
+});
+applyRoleUI();
+
+/* ================================================================
+   4) POLL + LIVE ANALYSIS DASHBOARD
+   Reads/writes global totals through the backend data layer above.
+   Every visitor, on any device, sees the same shared numbers.
+================================================================= */
+const voteButtonsWrap = document.getElementById('vote-buttons');
+const analysisWrap = document.getElementById('analysis');
+
+function pct(part, total){ return total === 0 ? 0 : Math.round((part/total)*1000)/10; }
+// Bengali-numeral formatter for vote counts, e.g. 3184 -> "৩,১৮৪ জন"
+function bnCount(n){ return (n || 0).toLocaleString('bn-BD') + ' জন'; }
+
+function renderAnalysis(votes){
+  const sTotal = votes.student.yes + votes.student.no;
+  const gTotal = votes.guardian.yes + votes.guardian.no;
+  const cYes = votes.student.yes + votes.guardian.yes;
+  const cNo  = votes.student.no  + votes.guardian.no;
+  const cTotal = cYes + cNo;
+
+  document.getElementById('student-total').textContent  = `মোট ভোট: ${sTotal.toLocaleString('bn-BD')}`;
+  document.getElementById('guardian-total').textContent = `মোট ভোট: ${gTotal.toLocaleString('bn-BD')}`;
+  document.getElementById('combined-total').textContent = `মোট ভোট: ${cTotal.toLocaleString('bn-BD')}`;
+
+  const sYesPct = pct(votes.student.yes, sTotal);
+  const sNoPct  = pct(votes.student.no, sTotal);
+  const gYesPct = pct(votes.guardian.yes, gTotal);
+  const gNoPct  = pct(votes.guardian.no, gTotal);
+  const cYesPct = pct(cYes, cTotal);
+  const cNoPct  = pct(cNo, cTotal);
+
+  document.getElementById('student-yes-pct').textContent = sYesPct + '%';
+  document.getElementById('student-no-pct').textContent  = sNoPct + '%';
+  document.getElementById('guardian-yes-pct').textContent = gYesPct + '%';
+  document.getElementById('guardian-no-pct').textContent  = gNoPct + '%';
+
+  // actual head-count next to each percentage, per requirement
+  document.getElementById('student-yes-count').textContent  = '(' + bnCount(votes.student.yes) + ')';
+  document.getElementById('student-no-count').textContent   = '(' + bnCount(votes.student.no) + ')';
+  document.getElementById('guardian-yes-count').textContent = '(' + bnCount(votes.guardian.yes) + ')';
+  document.getElementById('guardian-no-count').textContent  = '(' + bnCount(votes.guardian.no) + ')';
+  document.getElementById('combined-yes-count').textContent = 'হ্যাঁ: ' + bnCount(cYes);
+  document.getElementById('combined-no-count').textContent  = 'না: ' + bnCount(cNo);
+
+  // slight timeout so the width transition animates on first render
+  requestAnimationFrame(() => {
+    document.getElementById('student-yes-bar').style.width  = sYesPct + '%';
+    document.getElementById('student-no-bar').style.width   = sNoPct + '%';
+    document.getElementById('guardian-yes-bar').style.width = gYesPct + '%';
+    document.getElementById('guardian-no-bar').style.width  = gNoPct + '%';
+
+    const cYesBar = document.getElementById('combined-yes-bar');
+    const cNoBar  = document.getElementById('combined-no-bar');
+    cYesBar.style.width = cYesPct + '%';
+    cNoBar.style.width  = cNoPct + '%';
+    cYesBar.textContent = cYesPct >= 10 ? cYesPct + '%' : '';
+    cNoBar.textContent  = cNoPct  >= 10 ? cNoPct  + '%' : '';
+  });
+}
+
+function showDashboard(votes){
+  voteButtonsWrap.classList.add('hidden');
+  analysisWrap.classList.remove('hidden');
+  renderAnalysis(votes);
+}
+
+async function castVote(choice){
+  const role = (selectedRole === 'guardian') ? 'guardian' : 'student'; // default to student bucket
+
+  // disable both buttons while the request is in flight to prevent double votes
+  document.querySelectorAll('.vote-btn').forEach(b => b.disabled = true);
+
+  const data = await postVote(role, choice);
+  localStorage.setItem('hasVoted', 'true');
+  showDashboard(data.votes);
+  refreshCommentUI(data); // vote responses also carry fresh comment totals
+}
+
+document.querySelectorAll('.vote-btn').forEach(btn => {
+  btn.addEventListener('click', () => castVote(btn.dataset.vote));
+});
+
+/* ================================================================
+   5) PUBLIC ANONYMOUS COMMENT FEED
+   No name/email fields — comments render instantly as "Anonymous"
+   and are written to the shared backend so every visitor sees them.
+================================================================= */
+const commentInput = document.getElementById('comment-input');
+const commentSubmit = document.getElementById('comment-submit');
+const commentList = document.getElementById('comment-list');
+const commentCountEl = document.getElementById('comment-count');
+
+function renderCommentCard(text, animate){
+  const item = document.createElement('div');
+  item.className = 'card rounded-xl p-3 text-sm' + (animate ? ' animate__animated animate__fadeInUp' : '');
+  item.innerHTML = `<span class="font-semibold text-sky-600">Anonymous:</span> <span class="text-sky-900/90 block mt-0.5"></span>`;
+  item.querySelector('span.block').textContent = text; // textContent avoids HTML injection
+  return item;
+}
+
+/** Re-render the comment counter + full public feed from a data payload
+ *  (shape: {comments:[...strings, newest first], totalComments:number}). */
+function refreshCommentUI(data){
+  commentCountEl.textContent = `মোট মন্তব্য: ${(data.totalComments || 0).toLocaleString('bn-BD')}টি`;
+  commentList.innerHTML = '';
+  (data.comments || []).forEach(text => commentList.appendChild(renderCommentCard(text, false)));
+}
+
+commentSubmit.addEventListener('click', async () => {
+  const text = commentInput.value.trim();
+  if(!text) return;
+
+  commentSubmit.disabled = true;
+  commentSubmit.textContent = 'পাঠানো হচ্ছে...';
+
+  const data = await postComment(text);
+  refreshCommentUI(data);
+  commentInput.value = '';
+
+  commentSubmit.disabled = false;
+  commentSubmit.textContent = 'মন্তব্য সাবমিট করুন';
+});
+
+commentInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){
+    commentSubmit.click();
+  }
+});
+
+/* ================================================================
+   6) PAGE-LOAD INITIALIZATION
+   Fetch shared global data once on load: render the comment feed
+   immediately, and — if this visitor already voted before — jump
+   straight to the results dashboard instead of showing vote buttons.
+================================================================= */
+(async function init(){
+  const data = await fetchGlobalData();
+  refreshCommentUI(data);
+  if(localStorage.getItem('hasVoted') === 'true'){
+    showDashboard(data.votes);
+  }
+})();
+</script>
+</body>
+</html>
